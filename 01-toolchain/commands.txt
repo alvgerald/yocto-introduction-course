@@ -1,0 +1,36 @@
+# Reproduce the build and host-side verification (run from the hello-shared/ directory, in Bash).
+# Prerequisite on the x86_64 host (Ubuntu 24.04), already installed, not part of the run:
+#   sudo apt-get install -y make file gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+# For a Bootlin toolchain use CROSS_COMPILE=aarch64-linux- and add its bin/ directory to PATH.
+
+# 1. Environment setup
+export CROSS_COMPILE=aarch64-linux-gnu-
+"${CROSS_COMPILE}gcc" --version
+
+# 2. Clean
+make clean
+
+# 3. Build (default target produces hello and libmessage.so)
+make
+
+# 4. Check both artifact architectures
+file hello libmessage.so
+
+# 5. Dependencies (NEEDED), runtime search path (RUNPATH) and soname
+"${CROSS_COMPILE}readelf" -d hello
+"${CROSS_COMPILE}readelf" -d libmessage.so
+
+# 6. Symbols: print_message undefined in hello, defined in libmessage.so; puts from libc
+"${CROSS_COMPILE}readelf" --dyn-syms -W hello
+"${CROSS_COMPILE}readelf" --dyn-syms -W libmessage.so
+
+# 7. Program interpreter (dynamic loader) requested by hello
+"${CROSS_COMPILE}readelf" -l hello
+
+# ---------------------------------------------------------------------------
+# OPTIONAL - target hardware only (NOT run by the automated verifier)
+# Copy both files into the same directory on a 64-bit Raspberry Pi 4, then run:
+#   scp hello libmessage.so pi@<target-ip>:/home/pi/hello-shared/
+#   ssh pi@<target-ip> 'cd /home/pi/hello-shared && ./hello'
+# Expected output:
+#   Hello from a shared library!
